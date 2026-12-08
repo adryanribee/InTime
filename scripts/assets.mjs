@@ -1,0 +1,11 @@
+import {mkdir,copyFile,cp,writeFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
+if(existsSync('.env.local')) process.loadEnvFile('.env.local');
+const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+if(!url?.startsWith('https://') || !key) throw Error('Configure URL HTTPS e chave pública do Supabase em .env.local.');
+const out='public/terminal';
+await mkdir(out+'/vendor',{recursive:true});
+await copyFile('node_modules/@vladmandic/face-api/dist/face-api.js',out+'/vendor/face-api.js');
+await cp('node_modules/@vladmandic/face-api/model',out+'/vendor/model',{recursive:true});
+await writeFile(out+'/config.js','window.pontoConfig='+JSON.stringify({url,key})+';');

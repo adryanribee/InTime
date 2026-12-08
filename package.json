@@ -1,0 +1,6 @@
+{
+  "name":"intime","version":"0.1.0","private":true,
+  "scripts":{"dev":"node scripts/assets.mjs && next dev","build":"node scripts/assets.mjs && next build","android:init":"node scripts/assets.mjs && cap add android && node scripts/camera.mjs","android:sync":"node scripts/assets.mjs && cap sync android","test":"node --test tests/*.mjs"},
+  "dependencies":{"next":"^15.5.0","react":"^19.1.0","react-dom":"^19.1.0","@supabase/supabase-js":"^2.49.0","@vladmandic/face-api":"1.7.15","@capacitor/core":"^7.0.0","@capacitor/android":"^7.0.0"},
+  "devDependencies":{"@capacitor/cli":"^7.0.0"}
+}

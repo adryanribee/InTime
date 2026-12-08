@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.env*
+!.env.example
+public/terminal/vendor/
+public/terminal/config.js
+android/.gradle/
+android/local.properties
+**/build/
+*.jks
