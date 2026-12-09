@@ -21,3 +21,19 @@ test('Razão geométrica da abertura ocular',()=>{
  const points=[[0,0],[1,-1],[3,-1],[4,0],[3,1],[1,1]].map(([x,y])=>({x,y}));
  assert.equal(eyeRatio(points),.5);
 });
+test('Três piscadas com olhos assimétricos e amostragem de câmera a 5 fps',()=>{
+ const b=new Blinks();
+ for(let i=0;i<3;i++){
+  const t=i*1000;
+  b.observe(.18,.27,t);
+  assert.equal(b.observe(.135,.20,t+200),i);
+  assert.equal(b.observe(.135,.20,t+400),i);
+  assert.equal(b.observe(.175,.26,t+600),i+1);
+ }
+});
+test('Olhos abertos com pequenas oscilações e piscada unilateral não contam',()=>{
+ const b=new Blinks();
+ for(const [l,r,t] of [[.18,.27,0],[.17,.26,200],[.12,.26,400],[.18,.27,600]]){
+  assert.equal(b.observe(l,r,t),0);
+ }
+});

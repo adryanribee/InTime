@@ -1,4 +1,4 @@
-import {loadModels,detect} from './face.mjs';
+import {loadModels,landmarks,describe} from './face.mjs';
 import {referencePhoto} from './photo.mjs';
 import {Blinks,eyeRatio} from './blink.mjs';
 const el=id=>document.getElementById(id),video=document.querySelector('video');
@@ -29,32 +29,50 @@ async function start(){
   const media=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:480},height:{ideal:640}}});
   if(run!==generation){media.getTracks().forEach(t=>t.stop());return;}
   stream=media;video.srcObject=stream;await video.play();await loadModels();
-  const blink=new Blinks();let first=null,last=0;
+  const blink=new Blinks();
+  const frame=document.createElement('canvas');
+  const context=frame.getContext('2d');
+  let first=null,startedAt=0,checkedAt=0,previousTime=-1;
   while(run===generation){
-   const frame=document.createElement('canvas');
-   frame.width=video.videoWidth;frame.height=video.videoHeight;
-   frame.getContext('2d').drawImage(video,0,0);
-   const faces=await detect(frame);
+   if(video.readyState<2 || video.currentTime===previousTime){await delay(10);continue;}
+   previousTime=video.currentTime;
+   if(frame.width!==video.videoWidth || frame.height!==video.videoHeight){
+    frame.width=video.videoWidth;frame.height=video.videoHeight;
+   }
+   context.drawImage(video,0,0);
+   const now=performance.now();
+   const faces=await landmarks(frame).run();
    if(run!==generation)return;
-   const f=faces[0],now=performance.now();
-   if(faces.length!==1 || (first && (faceapi.euclideanDistance(first,f.descriptor)>0.47 || now-last>20000))){
-    blink.reset();first=null;status(faces.length>1?'Apenas uma pessoa por vez.':'Enquadre seu rosto e olhe para a câmera.');
+   let descriptor=null;
+   if(faces.length!==1 || (first && now-startedAt>20000)){
+    blink.reset();first=null;
+    status(faces.length>1?'Apenas uma pessoa por vez.':'Enquadre seu rosto e olhe para a câmera.');
    }else{
-    if(!first){first=f.descriptor;last=now;}
-    status('Olhe para a câmera e pisque três vezes, devagar.');
-    blink.observe(eyeRatio(f.landmarks.getLeftEye()),eyeRatio(f.landmarks.getRightEye()),now);
+    const face=faces[0],before=blink.count;
+    blink.observe(eyeRatio(face.landmarks.getLeftEye()),eyeRatio(face.landmarks.getRightEye()),now);
+    if(!first || blink.count!==before || now-checkedAt>=1200){
+     descriptor=await describe(frame,face);
+     if(run!==generation)return;
+     if(first && faceapi.euclideanDistance(first,descriptor)>0.47){
+      blink.reset();first=null;
+     }else if(!first){
+      first=descriptor;startedAt=now;
+     }
+     checkedAt=now;
+    }
+    status(blink.closedAt===null?'Feche os dois olhos por meio segundo e abra novamente.':'Agora abra os dois olhos.');
    }
    el('count').textContent=blink.count+' de 3 piscadas';
    if(blink.count===3){
-    status('Identificando colaborador…');
-    const body={secret,photo:referencePhoto(frame,frame.width,frame.height),embedding:Array.from(f.descriptor),attempt:crypto.randomUUID()};
+    status('Conferindo com a foto do cadastro…');
+    const body={secret,photo:referencePhoto(frame,frame.width,frame.height),embedding:Array.from(descriptor),attempt:crypto.randomUUID()};
     let receipt;
     try{receipt=await submit(body);}catch(e){if(e instanceof TypeError || e.name==='TimeoutError')receipt=await submit(body);else throw e;}
     if(run!==generation)return;
     status(receipt.name+' · Ponto registrado às '+new Date(receipt.recorded_at).toLocaleTimeString('pt-BR'));
     await delay(4500);blink.reset();first=null;
    }
-   await delay(20);
+   await delay(0);
   }
  }catch(e){
   if(run!==generation)return;stop();
