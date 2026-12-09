@@ -19,7 +19,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
       - run: npm install
       - run: npm test
       - run: if [ -d android ]; then npm run android:sync; else npm run android:init; fi
