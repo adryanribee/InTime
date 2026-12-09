@@ -7,8 +7,8 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 let generation=0,stream;
 function stop(){generation++;stream?.getTracks().forEach(t=>t.stop());stream=null;}
 async function submit(body){
- const {verifier}=window.pontoConfig;
- const response=await fetch(verifier+'/punch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
+ const origin=window.Capacitor?.isNativePlatform?.() ? localStorage.getItem('panelOrigin') : location.origin;
+ const response=await fetch(new URL('/api/punch',origin),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:'Falha ao verificar o ponto.');
  if(data.verified!==true)throw new Error('O rosto não corresponde à foto do cadastro.');
@@ -18,10 +18,10 @@ async function start(){
  stop();
  const run=generation,secret=localStorage.getItem('terminal');
  el('pair').hidden=!!secret;el('scanner').hidden=!secret;el('unlink').hidden=!secret;el('retry').hidden=true;
- if(!window.pontoConfig?.verifier){
-  el('pair').hidden=true;el('scanner').hidden=true;
-  status('Terminal facial indisponível. Peça ao gestor para configurar o serviço de verificação.');
-  return;
+ if(window.Capacitor?.isNativePlatform?.() && secret && !localStorage.getItem('panelOrigin')){
+  el('pair').hidden=false;el('scanner').hidden=true;
+  status('Atualização do terminal. Informe o endereço HTTPS do painel para usar a chave já vinculada.');
+  el('address').hidden=false;return;
  }
  if(!secret)return;
  try{
@@ -63,7 +63,20 @@ async function start(){
  }
 }
 el('retry').onclick=start;
-el('connect').onclick=()=>{const s=el('secret').value.trim();if(!/^[0-9a-f]{32}$/.test(s)){status('Confira a chave de 32 caracteres.');return;}localStorage.setItem('terminal',s);el('secret').value='';start();};
-el('unlink').onclick=()=>{if(confirm('Desvincular este aparelho?')){localStorage.removeItem('terminal');status('');start();}};
+el('connect').onclick=()=>{
+ const value=el('secret').value.trim();
+ const native=window.Capacitor?.isNativePlatform?.();
+ const [address,token]=value.includes('#') ? value.split('#') : ['',value];
+ const secret=token || localStorage.getItem('terminal');
+ if(!/^[0-9a-f]{32}$/.test(secret||'')){status('Confira a chave gerada pelo painel.');return;}
+ if(native){
+  const supplied=address || el('address').value.trim() || localStorage.getItem('panelOrigin');
+  const url=supplied && URL.canParse(supplied) ? new URL(supplied) : null;
+  if(url?.protocol!=='https:' || url.username || url.password){el('address').hidden=false;status('Informe o endereço HTTPS do painel.');return;}
+  localStorage.setItem('panelOrigin',url.origin);
+ }
+ localStorage.setItem('terminal',secret);el('secret').value='';start();
+};
+el('unlink').onclick=()=>{if(confirm('Desvincular este aparelho?')){localStorage.removeItem('terminal');localStorage.removeItem('panelOrigin');status('');start();}};
 document.addEventListener('visibilitychange',()=>document.hidden?stop():start());
 start();
