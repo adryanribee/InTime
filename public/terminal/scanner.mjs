@@ -1,4 +1,5 @@
 import {loadModels,detect} from './face.mjs';
+import {referencePhoto} from './photo.mjs';
 import {Blinks,eyeRatio} from './blink.mjs';
 const el=id=>document.getElementById(id),video=document.querySelector('video');
 const status=msg=>el('status').textContent=msg;
@@ -6,10 +7,11 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 let generation=0,stream;
 function stop(){generation++;stream?.getTracks().forEach(t=>t.stop());stream=null;}
 async function submit(body){
- const {url,key}=window.pontoConfig;
- const response=await fetch(url+'/rest/v1/rpc/register_punch',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
- const data=await response.json();
- if(!response.ok)throw new Error(data.message||'Falha ao registrar.');
+ const {verifier}=window.pontoConfig;
+ const response=await fetch(verifier+'/punch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:'Falha ao verificar o ponto.');
+ if(data.verified!==true)throw new Error('O rosto não corresponde à foto do cadastro.');
  return data;
 }
 async function start(){
@@ -24,7 +26,10 @@ async function start(){
   stream=media;video.srcObject=stream;await video.play();await loadModels();
   const blink=new Blinks();let first=null,last=0;
   while(run===generation){
-   const faces=await detect(video);
+   const frame=document.createElement('canvas');
+   frame.width=video.videoWidth;frame.height=video.videoHeight;
+   frame.getContext('2d').drawImage(video,0,0);
+   const faces=await detect(frame);
    if(run!==generation)return;
    const f=faces[0],now=performance.now();
    if(faces.length!==1 || (first && (faceapi.euclideanDistance(first,f.descriptor)>0.47 || now-last>20000))){
@@ -37,7 +42,7 @@ async function start(){
    el('count').textContent=blink.count+' de 3 piscadas';
    if(blink.count===3){
     status('Identificando colaborador…');
-    const body={secret,embedding:Array.from(f.descriptor),attempt:crypto.randomUUID()};
+    const body={secret,photo:referencePhoto(frame,frame.width,frame.height),embedding:Array.from(f.descriptor),attempt:crypto.randomUUID()};
     let receipt;
     try{receipt=await submit(body);}catch(e){if(e instanceof TypeError || e.name==='TimeoutError')receipt=await submit(body);else throw e;}
     if(run!==generation)return;
