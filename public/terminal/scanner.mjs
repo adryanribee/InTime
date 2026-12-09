@@ -18,6 +18,11 @@ async function start(){
  stop();
  const run=generation,secret=localStorage.getItem('terminal');
  el('pair').hidden=!!secret;el('scanner').hidden=!secret;el('unlink').hidden=!secret;el('retry').hidden=true;
+ if(!window.pontoConfig?.verifier){
+  el('pair').hidden=true;el('scanner').hidden=true;
+  status('Terminal facial indisponível. Peça ao gestor para configurar o serviço de verificação.');
+  return;
+ }
  if(!secret)return;
  try{
   status('Abrindo câmera frontal…');
