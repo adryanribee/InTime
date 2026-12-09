@@ -1,5 +1,9 @@
 name: Compilar web e APK
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['public/terminal/**', 'scripts/camera.mjs', 'capacitor.config.json', '.github/workflows/android.yml']
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,7 +22,6 @@ jobs:
       - uses: android-actions/setup-android@v3
       - run: npm install
       - run: npm test
-      - run: npm run build
       - run: if [ -d android ]; then npm run android:sync; else npm run android:init; fi
       - run: bash gradlew assembleDebug
         working-directory: android
